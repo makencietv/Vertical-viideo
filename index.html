@@ -1,0 +1,1194 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <title>Reaction Recorder PRO - Safe Fixed</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #0a0e27;
+            color: #fff;
+            overflow-x: hidden;
+            overscroll-behavior: none;
+            -webkit-user-select: none;
+            user-select: none;
+            touch-action: manipulation;
+        }
+        button, input { touch-action: manipulation; }
+        .container { width: 100vw; min-height: 100dvh; display: flex; flex-direction: column; }
+
+        #initialScreen,
+        #recordingScreen,
+        #downloadScreen { display: none; }
+
+        #initialScreen.show,
+        #downloadScreen.show {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            gap: 30px;
+            padding: 20px;
+            text-align: center;
+            min-height: 100dvh;
+        }
+
+        #recordingScreen.show {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            padding: 15px;
+            min-height: 100dvh;
+        }
+
+        .logo {
+            font-size: clamp(34px, 7vw, 52px);
+            font-weight: 800;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        .subtitle { color: #b9c0ff; max-width: 620px; line-height: 1.45; }
+        .input-group { display: flex; flex-direction: column; gap: 15px; width: 100%; max-width: 430px; }
+        input[type="file"] {
+            padding: 12px;
+            border: 2px solid #667eea;
+            border-radius: 8px;
+            background: rgba(102, 126, 234, 0.1);
+            color: #fff;
+            cursor: pointer;
+        }
+        input[type="file"]::file-selector-button {
+            background: #667eea;
+            color: white;
+            padding: 8px 16px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: 700;
+            margin-right: 10px;
+        }
+        button {
+            padding: 14px 32px;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+        }
+        .btn-primary { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; }
+        .btn-primary:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 10px 25px rgba(102, 126, 234, 0.4); }
+        .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+        .btn-secondary { background: #2a2f4f; color: #9aa9ff; border: 2px solid #667eea; }
+        .btn-secondary:hover:not(:disabled) { background: #667eea; color: white; }
+        .btn-danger { background: #ff4757; color: white; }
+        .btn-danger:hover:not(:disabled) { background: #ff3838; }
+        .btn-success { background: #2ed573; color: #071022; }
+        .btn-success:hover:not(:disabled) { background: #26de81; }
+        .error-message { color: #ff6b7a; font-size: 14px; max-width: 520px; line-height: 1.4; }
+        .video-info {
+            background: rgba(102, 126, 234, 0.2);
+            border: 2px solid #667eea;
+            border-radius: 8px;
+            padding: 15px;
+            font-size: 13px;
+            max-width: 430px;
+            line-height: 1.6;
+        }
+        .recording-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+        .timer { font-size: 28px; font-weight: 800; color: #2ed573; font-family: 'Courier New', monospace; }
+        .recording-indicator { display: flex; align-items: center; gap: 8px; color: #ff4757; font-weight: 800; }
+        .recording-dot { width: 12px; height: 12px; background: #ff4757; border-radius: 50%; animation: pulse 1s infinite; }
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+        .content-area { display: flex; flex: 1; gap: 15px; min-height: 0; }
+        #cameraContainer {
+            flex: 1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: #1a1f3a;
+            border-radius: 12px;
+            overflow: hidden;
+            position: relative;
+            min-height: 280px;
+        }
+        #cameraVideo { display:none; }
+        #cameraPreviewCanvas { width: 100%; height: 100%; display:block; border-radius: 12px; background:#000; }
+        #cameraContainer.format-vertical { max-width: min(100%, 520px); margin-inline: auto; }
+        #cameraContainer.format-square { max-width: min(100%, 640px); margin-inline: auto; }
+        #cameraContainer.format-horizontal { max-width: 100%; margin-inline: auto; }
+        .countdown-overlay {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: rgba(0, 0, 0, 0.62);
+            font-size: 120px;
+            font-weight: 900;
+            color: #fff;
+            z-index: 10;
+        }
+        .countdown-overlay.hidden { display: none; }
+        .video-section {
+            width: 310px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            background: #1a1f3a;
+            padding: 12px;
+            border-radius: 12px;
+            overflow: hidden;
+        }
+        #referenceVideo { width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: 8px; object-fit: contain; }
+        .video-controls { display: flex; flex-direction: column; gap: 8px; font-size: 12px; }
+        .video-time { text-align: center; color: #9aa9ff; font-weight: 700; }
+        .video-buttons { display: flex; gap: 6px; flex-wrap: wrap; }
+        .video-buttons button {
+            flex: 1;
+            min-width: 70px;
+            padding: 9px 10px;
+            font-size: 12px;
+            border-radius: 6px;
+            background: #2a2f4f;
+            border: 1px solid #667eea;
+            color: #c7ceff;
+        }
+        .recording-controls {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            padding: 15px;
+            background: rgba(10, 14, 39, 0.8);
+            border-radius: 12px;
+            flex-wrap: wrap;
+        }
+        .recording-controls button { padding: 12px 24px; font-size: 14px; min-width: 140px; }
+        .success-icon { font-size: 60px; color: #2ed573; }
+        .download-section {
+            background: rgba(102, 126, 234, 0.1);
+            border: 2px solid #667eea;
+            border-radius: 12px;
+            padding: 20px;
+            max-width: 430px;
+            width: 100%;
+        }
+        .download-section h3 { margin-bottom: 15px; color: #9aa9ff; }
+        .download-section p { font-size: 12px; margin-bottom: 15px; color: #bbb; line-height: 1.5; }
+        .download-buttons { display: flex; gap: 15px; flex-direction: column; }
+        .download-buttons button { width: 100%; }
+        .hint { color: #aeb6ef; font-size: 12px; max-width: 620px; line-height: 1.5; }
+        .convert-panel {
+            margin-top: 14px;
+            padding-top: 14px;
+            border-top: 1px solid rgba(102, 126, 234, 0.35);
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .convert-panel button { width: 100%; }
+        .progress-wrap {
+            width: 100%;
+            height: 9px;
+            background: rgba(255,255,255,0.12);
+            border-radius: 999px;
+            overflow: hidden;
+            display: none;
+        }
+        .progress-bar {
+            width: 0%;
+            height: 100%;
+            background: linear-gradient(135deg, #2ed573 0%, #667eea 100%);
+            transition: width 0.2s linear;
+        }
+        .convert-status { color: #c7ceff; font-size: 12px; line-height: 1.45; min-height: 18px; }
+        .btn-warning { background: #ffa502; color: #071022; }
+        .btn-warning:hover:not(:disabled) { background: #ffb733; }
+        canvas { display: none; }
+        @media (orientation: portrait), (max-width: 760px) {
+            .content-area { flex-direction: column; }
+            .video-section { width: 100%; order: -1; }
+            .recording-controls button { flex: 1; min-width: 130px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div id="initialScreen" class="show">
+            <div class="logo">🎬 Reaction Recorder PRO</div>
+            <p class="subtitle">Sube un video, reacciona mientras lo ves, pausa/adelanta/atrasa el video sin detener tu grabación y descarga ambos archivos por separado.</p>
+
+            <div class="input-group">
+                <label style="font-size: 18px; font-weight: 700;">Selecciona el video al que vas a reaccionar</label>
+                <input type="file" id="videoInput" accept="video/*" />
+            </div>
+
+            <div id="videoInfo" class="video-info" style="display: none;">
+                <strong>✅ Video cargado</strong><br />
+                Dimensiones: <span id="videoDimensions">-</span><br />
+                Formato de tu rostro: <span id="rostroSize">-</span><br />
+                Descarga estimada: <span id="fileFormatInfo">-</span>
+            </div>
+
+            <div id="errorContainer"></div>
+
+            <button type="button" class="btn-primary" id="startBtn" disabled>Comenzar Grabación (3-2-1)</button>
+            <p class="hint">Importante: usa audífonos para que el audio del video original no se meta por el micrófono en la grabación de tu rostro.</p>
+        </div>
+
+        <div id="recordingScreen">
+            <div class="recording-header">
+                <div class="recording-indicator"><div class="recording-dot"></div>GRABANDO TU ROSTRO</div>
+                <div class="timer" id="timer">00:00</div>
+            </div>
+
+            <div class="content-area">
+                <div id="cameraContainer">
+                    <video id="cameraVideo" autoplay playsinline muted></video>
+                    <canvas id="cameraPreviewCanvas"></canvas>
+                    <div class="countdown-overlay hidden" id="countdownOverlay">3</div>
+                </div>
+
+                <div class="video-section">
+                    <video id="referenceVideo" playsinline preload="metadata" controlsList="nofullscreen nodownload noremoteplayback"></video>
+                    <div class="video-controls">
+                        <div class="video-time"><span id="currentTime">0:00</span> / <span id="duration">0:00</span></div>
+                        <div class="video-buttons">
+                            <button type="button" id="rewindBtn">⏪ -5s</button>
+                            <button type="button" id="playPauseBtn">⏸ Pausar video</button>
+                            <button type="button" id="forwardBtn">⏩ +5s</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="recording-controls">
+                <button type="button" class="btn-danger" id="stopBtn">⏹ Terminar y preparar descargas</button>
+            </div>
+        </div>
+
+        <div id="downloadScreen">
+            <div class="success-icon">✅</div>
+            <h2>Grabación completada</h2>
+            <p style="color: #9aa9ff; margin-bottom: 20px;">Ambos videos están listos para descargar.</p>
+
+            <div class="download-section">
+                <h3>📹 Tu rostro</h3>
+                <p>
+                    Tamaño: <span id="finalRostroSize">-</span><br />
+                    Audio: solo tu micrófono<br />
+                    Formato: <span id="finalRostroFormat">-</span>
+                </p>
+                <button type="button" class="btn-success" id="downloadRostroBtn">⬇️ Descargar rostro</button>
+                <div class="convert-panel">
+                    <button type="button" class="btn-warning" id="convertRostroBtn">🎞️ Convertir rostro a MP4</button>
+                    <div class="progress-wrap" id="progressWrapRostro"><div class="progress-bar" id="progressBarRostro"></div></div>
+                    <div class="convert-status" id="convertStatusRostro"></div>
+                    <button type="button" class="btn-success" id="downloadRostroMp4Btn" style="display:none;">⬇️ Descargar rostro MP4</button>
+                </div>
+            </div>
+
+            <div class="download-section">
+                <h3>📽️ Video reaccionado</h3>
+                <p>
+                    Tamaño: <span id="finalVideoSize">-</span><br />
+                    Incluye pausas, adelantos, atrasos y audio original<br />
+                    Formato: <span id="finalVideoFormat">-</span>
+                </p>
+                <button type="button" class="btn-secondary" id="downloadVideoBtn">⬇️ Descargar video reaccionado</button>
+                <div class="convert-panel">
+                    <button type="button" class="btn-warning" id="convertVideoBtn">🎞️ Convertir video reaccionado a MP4</button>
+                    <div class="progress-wrap" id="progressWrapVideo"><div class="progress-bar" id="progressBarVideo"></div></div>
+                    <div class="convert-status" id="convertStatusVideo"></div>
+                    <button type="button" class="btn-success" id="downloadVideoMp4Btn" style="display:none;">⬇️ Descargar video reaccionado MP4</button>
+                </div>
+            </div>
+
+            <p class="hint">La conversión MP4 se hace después de grabar. En iPhone puede tardar o fallar si el video es largo; en Mac/Chrome será más estable.</p>
+            <button type="button" class="btn-secondary" id="recordAgainBtn" style="margin-top: 20px;">🔄 Grabar otro</button>
+        </div>
+    </div>
+
+    <canvas id="canvasRostro"></canvas>
+    <canvas id="canvasVideo"></canvas>
+
+    <script src="https://unpkg.com/@ffmpeg/ffmpeg@0.11.6/dist/ffmpeg.min.js"></script>
+    <script>
+        let videoFile = null;
+        let objectUrl = null;
+        let cameraStream = null;
+        let microphoneStream = null;
+        let isRecording = false;
+        let isStopping = false;
+        let recordingStartTime = 0;
+        let timerInterval = null;
+        let videoWidth = 0;
+        let videoHeight = 0;
+        let outputWidth = 0;
+        let outputHeight = 0;
+        let selectedMimeType = '';
+        let selectedExtension = 'webm';
+        let audioContext = null;
+        let videoAudioSource = null;
+        let videoAudioDestination = null;
+
+        const videoInput = document.getElementById('videoInput');
+        const startBtn = document.getElementById('startBtn');
+        const initialScreen = document.getElementById('initialScreen');
+        const recordingScreen = document.getElementById('recordingScreen');
+        const downloadScreen = document.getElementById('downloadScreen');
+        const cameraVideo = document.getElementById('cameraVideo');
+        const cameraPreviewCanvas = document.getElementById('cameraPreviewCanvas');
+        const ctxCameraPreview = cameraPreviewCanvas.getContext('2d', { alpha: false });
+        const cameraContainer = document.getElementById('cameraContainer');
+        const referenceVideo = document.getElementById('referenceVideo');
+        const countdownOverlay = document.getElementById('countdownOverlay');
+        const timer = document.getElementById('timer');
+        const errorContainer = document.getElementById('errorContainer');
+        const stopBtn = document.getElementById('stopBtn');
+        const downloadRostroBtn = document.getElementById('downloadRostroBtn');
+        const downloadVideoBtn = document.getElementById('downloadVideoBtn');
+        const convertRostroBtn = document.getElementById('convertRostroBtn');
+        const convertVideoBtn = document.getElementById('convertVideoBtn');
+        const downloadRostroMp4Btn = document.getElementById('downloadRostroMp4Btn');
+        const downloadVideoMp4Btn = document.getElementById('downloadVideoMp4Btn');
+        const convertStatusRostro = document.getElementById('convertStatusRostro');
+        const convertStatusVideo = document.getElementById('convertStatusVideo');
+        const progressWrapRostro = document.getElementById('progressWrapRostro');
+        const progressWrapVideo = document.getElementById('progressWrapVideo');
+        const progressBarRostro = document.getElementById('progressBarRostro');
+        const progressBarVideo = document.getElementById('progressBarVideo');
+        const recordAgainBtn = document.getElementById('recordAgainBtn');
+        const playPauseBtn = document.getElementById('playPauseBtn');
+        const rewindBtn = document.getElementById('rewindBtn');
+        const forwardBtn = document.getElementById('forwardBtn');
+        const currentTimeSpan = document.getElementById('currentTime');
+        const durationSpan = document.getElementById('duration');
+        const canvasRostro = document.getElementById('canvasRostro');
+        const canvasVideo = document.getElementById('canvasVideo');
+        const ctxRostro = canvasRostro.getContext('2d', { alpha: false });
+        const ctxVideo = canvasVideo.getContext('2d', { alpha: false });
+
+        let wakeLock = null;
+        let mediaRecorderRostro = null;
+        let mediaRecorderVideo = null;
+        let chunksRostro = [];
+        let chunksVideo = [];
+        let drawLoopIdRostro = null;
+        let drawLoopIdVideo = null;
+        let cameraPreviewLoopId = null;
+        // Más bajo = rostro más lejos. 0.72 da encuadre tipo selfie sin deformar.
+        const SELFIE_FRAMING_SCALE = 0.72;
+        let heartbeat = false;
+        let lastVideoDrawErrorAt = 0;
+        let recordedRostroBlob = null;
+        let recordedVideoBlob = null;
+        let recordedRostroMime = '';
+        let recordedVideoMime = '';
+        let ffmpegInstance = null;
+        let ffmpegLoadingPromise = null;
+        let activeConvertUI = null;
+
+        function showError(msg) {
+            errorContainer.innerHTML = `<div class="error-message">${msg}</div>`;
+            setTimeout(() => { errorContainer.innerHTML = ''; }, 7000);
+        }
+
+        function formatTime(s) {
+            if (!Number.isFinite(s)) return '0:00';
+            const m = Math.floor(s / 60);
+            return `${m}:${Math.floor(s % 60).toString().padStart(2, '0')}`;
+        }
+
+        function switchScreen(id) {
+            initialScreen.classList.remove('show');
+            recordingScreen.classList.remove('show');
+            downloadScreen.classList.remove('show');
+            if (id === 'recording') recordingScreen.classList.add('show');
+            else if (id === 'download') downloadScreen.classList.add('show');
+            else initialScreen.classList.add('show');
+        }
+
+        function chooseMimeType() {
+            const candidates = [
+                'video/webm;codecs=vp9,opus',
+                'video/webm;codecs=vp8,opus',
+                'video/webm',
+                'video/mp4;codecs=h264,aac',
+                'video/mp4'
+            ];
+            for (const type of candidates) {
+                if (window.MediaRecorder && MediaRecorder.isTypeSupported(type)) {
+                    selectedMimeType = type;
+                    selectedExtension = type.includes('mp4') ? 'mp4' : 'webm';
+                    return;
+                }
+            }
+            selectedMimeType = '';
+            selectedExtension = 'webm';
+        }
+
+        function isIOSDevice() {
+            return /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+                (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+        }
+
+        function calculateSafeOutputSize(w, h) {
+            // Mantiene la misma proporción/formato del video original.
+            // En iPhone/Safari, grabar dos canvas a 4K puede hacer que la página se recargue por memoria.
+            const maxLongSide = isIOSDevice() ? 1280 : 1920;
+            const longSide = Math.max(w, h);
+            const scale = longSide > maxLongSide ? maxLongSide / longSide : 1;
+            let outW = Math.round(w * scale);
+            let outH = Math.round(h * scale);
+            if (outW % 2) outW -= 1;
+            if (outH % 2) outH -= 1;
+            return { width: Math.max(2, outW), height: Math.max(2, outH), scaled: scale < 1, maxLongSide };
+        }
+
+        function getFormatInfo(w, h) {
+            const ratio = w / h;
+            const tolerance = 0.08;
+            if (Math.abs(ratio - 1) <= tolerance) {
+                return { label: 'cuadrado', aspect: '1 / 1', cssClass: 'format-square' };
+            }
+            if (ratio < 1) {
+                return { label: 'vertical', aspect: `${w} / ${h}`, cssClass: 'format-vertical' };
+            }
+            return { label: 'horizontal', aspect: `${w} / ${h}`, cssClass: 'format-horizontal' };
+        }
+
+        function applyCameraPreviewFormat() {
+            if (!outputWidth || !outputHeight) return;
+            const format = getFormatInfo(outputWidth, outputHeight);
+            cameraContainer.classList.remove('format-vertical', 'format-square', 'format-horizontal');
+            cameraContainer.classList.add(format.cssClass);
+            cameraContainer.style.aspectRatio = format.aspect;
+            referenceVideo.style.aspectRatio = `${outputWidth} / ${outputHeight}`;
+            cameraPreviewCanvas.width = outputWidth;
+            cameraPreviewCanvas.height = outputHeight;
+        }
+
+        function getCameraConstraintsForOutput() {
+            // No pedimos cámara vertical forzada. En iPhone eso suele provocar recorte/zoom agresivo.
+            // Pedimos la cámara frontal en su encuadre más natural posible, parecido a la app Cámara.
+            // Luego componemos el resultado al formato del video original dentro del canvas.
+            const isIOS = isIOSDevice();
+            return {
+                facingMode: 'user',
+                width: { ideal: isIOS ? 1280 : 1920 },
+                height: { ideal: isIOS ? 960 : 1080 },
+                aspectRatio: { ideal: 4 / 3 },
+                resizeMode: 'none'
+            };
+        }
+
+        async function forceMinimumCameraZoom() {
+            try {
+                const track = cameraStream && cameraStream.getVideoTracks()[0];
+                if (!track || !track.getCapabilities) return;
+                const caps = track.getCapabilities();
+                if (caps && caps.zoom && typeof caps.zoom.min === 'number') {
+                    await track.applyConstraints({ advanced: [{ zoom: caps.zoom.min }] });
+                }
+            } catch (err) {
+                console.log('Zoom mínimo no disponible en este navegador:', err);
+            }
+        }
+
+        function drawCover(ctx, source, cw, ch, mirror = false) {
+            const sw = source.videoWidth || source.width || cw;
+            const sh = source.videoHeight || source.height || ch;
+            const scale = Math.max(cw / sw, ch / sh);
+            const dw = sw * scale;
+            const dh = sh * scale;
+            const dx = (cw - dw) / 2;
+            const dy = (ch - dh) / 2;
+
+            ctx.save();
+            if (mirror) {
+                ctx.translate(cw, 0);
+                ctx.scale(-1, 1);
+                ctx.drawImage(source, dx, dy, dw, dh);
+            } else {
+                ctx.drawImage(source, dx, dy, dw, dh);
+            }
+            ctx.restore();
+        }
+
+        function drawContain(ctx, source, cw, ch) {
+            const sw = source.videoWidth || source.width || cw;
+            const sh = source.videoHeight || source.height || ch;
+            const scale = Math.min(cw / sw, ch / sh);
+            const dw = sw * scale;
+            const dh = sh * scale;
+            const dx = (cw - dw) / 2;
+            const dy = (ch - dh) / 2;
+            ctx.fillStyle = '#000';
+            ctx.fillRect(0, 0, cw, ch);
+            ctx.drawImage(source, dx, dy, dw, dh);
+        }
+
+        function drawImageMirrored(ctx, source, dx, dy, dw, dh) {
+            ctx.save();
+            ctx.translate(ctx.canvas.width, 0);
+            ctx.scale(-1, 1);
+            ctx.drawImage(source, dx, dy, dw, dh);
+            ctx.restore();
+        }
+
+        function drawSelfieNatural(ctx, source, cw, ch) {
+            const sw = source.videoWidth || source.width || cw;
+            const sh = source.videoHeight || source.height || ch;
+            if (!sw || !sh) return;
+
+            // 1) Fondo vivo: llena todos los bordes sin negro y sin deformar la cara principal.
+            const bgScale = Math.max(cw / sw, ch / sh);
+            const bgW = sw * bgScale;
+            const bgH = sh * bgScale;
+            const bgX = (cw - bgW) / 2;
+            const bgY = (ch - bgH) / 2;
+            ctx.fillStyle = '#000';
+            ctx.fillRect(0, 0, cw, ch);
+            ctx.globalAlpha = 0.42;
+            drawImageMirrored(ctx, source, bgX, bgY, bgW, bgH);
+            ctx.globalAlpha = 1;
+            ctx.fillStyle = 'rgba(0,0,0,0.28)';
+            ctx.fillRect(0, 0, cw, ch);
+
+            // 2) Imagen principal: más lejos que cover. Esto elimina el efecto lupa.
+            const coverScale = Math.max(cw / sw, ch / sh);
+            const containScale = Math.min(cw / sw, ch / sh);
+            // Permitimos bajar por debajo del cover para ver más cuerpo, pero no tanto como para verse diminuto.
+            let mainScale = coverScale * SELFIE_FRAMING_SCALE;
+            const minUsableScale = containScale * 1.05;
+            if (mainScale < minUsableScale) mainScale = minUsableScale;
+
+            const mainW = sw * mainScale;
+            const mainH = sh * mainScale;
+            const mainX = (cw - mainW) / 2;
+            // Ligeramente hacia abajo: deja más aire arriba y reduce sensación de cara pegada.
+            const mainY = (ch - mainH) / 2 + ch * 0.035;
+            drawImageMirrored(ctx, source, mainX, mainY, mainW, mainH);
+        }
+
+        function startCameraPreviewLoop() {
+            if (cameraPreviewLoopId) cancelAnimationFrame(cameraPreviewLoopId);
+            const loop = () => {
+                if (cameraVideo.readyState >= 2 && outputWidth && outputHeight) {
+                    if (cameraPreviewCanvas.width !== outputWidth || cameraPreviewCanvas.height !== outputHeight) {
+                        cameraPreviewCanvas.width = outputWidth;
+                        cameraPreviewCanvas.height = outputHeight;
+                    }
+                    drawSelfieNatural(ctxCameraPreview, cameraVideo, outputWidth, outputHeight);
+                }
+                cameraPreviewLoopId = requestAnimationFrame(loop);
+            };
+            loop();
+        }
+
+        function stopCameraPreviewLoop() {
+            if (cameraPreviewLoopId) cancelAnimationFrame(cameraPreviewLoopId);
+            cameraPreviewLoopId = null;
+        }
+
+        function drawRostroFrame() {
+            if (!isRecording) return;
+            if (cameraVideo.readyState >= 2) {
+                drawSelfieNatural(ctxRostro, cameraVideo, outputWidth, outputHeight);
+            }
+            drawLoopIdRostro = requestAnimationFrame(drawRostroFrame);
+        }
+
+        function drawReferenceFrame(forceHeartbeat = false) {
+            if (!isRecording && !forceHeartbeat) return;
+            if (referenceVideo.readyState >= 2) {
+                try {
+                    drawContain(ctxVideo, referenceVideo, outputWidth, outputHeight);
+                    // Pequeño cambio casi invisible para mantener vivo el canvas captureStream incluso durante pausas largas.
+                    heartbeat = !heartbeat;
+                    ctxVideo.fillStyle = heartbeat ? 'rgba(0,0,0,0.01)' : 'rgba(1,1,1,0.01)';
+                    ctxVideo.fillRect(outputWidth - 2, outputHeight - 2, 1, 1);
+                } catch (err) {
+                    const now = Date.now();
+                    if (now - lastVideoDrawErrorAt > 1500) {
+                        console.warn('No se pudo dibujar el frame del video todavía:', err);
+                        lastVideoDrawErrorAt = now;
+                    }
+                }
+            }
+        }
+
+        function drawVideoLoop() {
+            if (!isRecording) return;
+            drawReferenceFrame();
+            drawLoopIdVideo = requestAnimationFrame(drawVideoLoop);
+        }
+
+        async function requestWakeLock() {
+            try {
+                if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen');
+            } catch (_) {}
+        }
+
+        async function releaseWakeLock() {
+            try { if (wakeLock) await wakeLock.release(); } catch (_) {}
+            wakeLock = null;
+        }
+
+        async function countdown() {
+            countdownOverlay.classList.remove('hidden');
+            for (const n of [3, 2, 1]) {
+                countdownOverlay.textContent = n;
+                await new Promise(resolve => setTimeout(resolve, 850));
+            }
+            countdownOverlay.classList.add('hidden');
+        }
+
+        async function getStreams() {
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                throw new Error('Este navegador no permite acceso a cámara/micrófono. Usa Chrome, Edge o Safari actualizado con HTTPS.');
+            }
+            cameraStream = await navigator.mediaDevices.getUserMedia({
+                video: getCameraConstraintsForOutput(),
+                audio: false
+            }).catch(() => navigator.mediaDevices.getUserMedia({
+                video: { facingMode: 'user', aspectRatio: { ideal: outputWidth && outputHeight ? outputWidth / outputHeight : 1 } },
+                audio: false
+            })).catch(() => navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false }));
+
+            microphoneStream = await navigator.mediaDevices.getUserMedia({
+                audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+            }).catch(() => navigator.mediaDevices.getUserMedia({ audio: true }));
+
+            cameraVideo.srcObject = cameraStream;
+            cameraVideo.muted = true;
+            await cameraVideo.play().catch(() => {});
+            await forceMinimumCameraZoom();
+            startCameraPreviewLoop();
+        }
+
+        function createRecorder(stream, chunks, bitsPerSecond) {
+            const options = selectedMimeType ? { mimeType: selectedMimeType, videoBitsPerSecond: bitsPerSecond } : { videoBitsPerSecond: bitsPerSecond };
+            return new MediaRecorder(stream, options);
+        }
+
+        function setupVideoAudioCapture(videoStream) {
+            // El video original se escucha en los speakers, pero su audio NO se agrega al video del rostro.
+            audioContext = audioContext || new (window.AudioContext || window.webkitAudioContext)();
+            if (audioContext.state === 'suspended') audioContext.resume();
+
+            if (!videoAudioSource) {
+                videoAudioSource = audioContext.createMediaElementSource(referenceVideo);
+            }
+            videoAudioDestination = audioContext.createMediaStreamDestination();
+            videoAudioSource.connect(videoAudioDestination);
+            videoAudioSource.connect(audioContext.destination);
+
+            const originalAudioTrack = videoAudioDestination.stream.getAudioTracks()[0];
+            if (originalAudioTrack) videoStream.addTrack(originalAudioTrack);
+        }
+
+        function setupRecording() {
+            canvasRostro.width = outputWidth;
+            canvasRostro.height = outputHeight;
+            canvasVideo.width = outputWidth;
+            canvasVideo.height = outputHeight;
+
+            chunksRostro = [];
+            chunksVideo = [];
+
+            ctxRostro.fillStyle = '#000';
+            ctxRostro.fillRect(0, 0, outputWidth, outputHeight);
+            ctxVideo.fillStyle = '#000';
+            ctxVideo.fillRect(0, 0, outputWidth, outputHeight);
+            drawReferenceFrame(true);
+
+            const rostroStream = canvasRostro.captureStream(30);
+            const micTrack = microphoneStream && microphoneStream.getAudioTracks()[0];
+            if (micTrack) rostroStream.addTrack(micTrack);
+
+            const videoStream = canvasVideo.captureStream(30);
+            setupVideoAudioCapture(videoStream);
+
+            const videoBits = Math.max(1800000, Math.min(isIOSDevice() ? 4500000 : 7000000, outputWidth * outputHeight * 3));
+            mediaRecorderRostro = createRecorder(rostroStream, chunksRostro, videoBits);
+            mediaRecorderVideo = createRecorder(videoStream, chunksVideo, videoBits);
+
+            mediaRecorderRostro.ondataavailable = e => { if (e.data && e.data.size > 0) chunksRostro.push(e.data); };
+            mediaRecorderVideo.ondataavailable = e => { if (e.data && e.data.size > 0) chunksVideo.push(e.data); };
+
+            mediaRecorderRostro.onerror = e => console.error('Recorder rostro error:', e);
+            mediaRecorderVideo.onerror = e => console.error('Recorder video error:', e);
+
+            mediaRecorderRostro.start(500);
+            mediaRecorderVideo.start(500);
+
+            drawRostroFrame();
+            drawVideoLoop();
+        }
+
+        async function startReferenceVideoFromBeginning() {
+            referenceVideo.currentTime = 0;
+            playPauseBtn.textContent = '⏸ Pausar video';
+            await referenceVideo.play();
+        }
+
+        function updateTimer() {
+            if (!isRecording) return;
+            const elapsed = (Date.now() - recordingStartTime) / 1000;
+            const m = Math.floor(elapsed / 60).toString().padStart(2, '0');
+            const s = Math.floor(elapsed % 60).toString().padStart(2, '0');
+            timer.textContent = `${m}:${s}`;
+        }
+
+        function stopTracks(stream) {
+            if (!stream) return;
+            stream.getTracks().forEach(t => t.stop());
+        }
+
+        function safeCancelLoops() {
+            if (drawLoopIdRostro) cancelAnimationFrame(drawLoopIdRostro);
+            if (drawLoopIdVideo) cancelAnimationFrame(drawLoopIdVideo);
+            drawLoopIdRostro = null;
+            drawLoopIdVideo = null;
+        }
+
+        function recorderStopPromise(recorder) {
+            return new Promise(resolve => {
+                if (!recorder || recorder.state === 'inactive') return resolve();
+                recorder.onstop = () => resolve();
+                try { recorder.requestData(); } catch (_) {}
+                try { recorder.stop(); } catch (_) { resolve(); }
+            });
+        }
+
+        function buildDownload(blob, baseName) {
+            const url = URL.createObjectURL(blob);
+            return () => {
+                const a = document.createElement('a');
+                a.href = url;
+                const ext = (blob.type || '').includes('mp4') ? 'mp4' : ((blob.type || '').includes('webm') ? 'webm' : selectedExtension);
+                a.download = `${baseName}_${outputWidth}x${outputHeight}_${Date.now()}.${ext}`;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+            };
+        }
+
+        function buildDownloadWithExtension(blob, baseName, extension) {
+            const url = URL.createObjectURL(blob);
+            return () => {
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `${baseName}_${outputWidth}x${outputHeight}_${Date.now()}.${extension}`;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+            };
+        }
+
+
+        function cleanConvertError(err) {
+            const msg = (err && err.message) ? err.message : String(err || 'Error desconocido');
+            if (msg.includes('SharedArrayBuffer')) {
+                return 'este navegador bloqueó SharedArrayBuffer. Esta versión usa convertidor single-thread para evitar ese bloqueo.';
+            }
+            if (msg.includes('fetch') || msg.includes('Failed to fetch') || msg.includes('NetworkError')) {
+                return 'no pudo cargar FFmpeg. Necesitas internet estable para cargar el convertidor la primera vez.';
+            }
+            if (msg.toLowerCase().includes('memory') || msg.includes('abort')) {
+                return 'el video es demasiado pesado para convertir en este dispositivo. Prueba en Mac o con un video más corto.';
+            }
+            return msg;
+        }
+
+        function setConvertUI(ui, status, progress = null, busy = false) {
+            ui.status.textContent = status || '';
+            ui.button.disabled = busy;
+            if (progress === null) {
+                ui.wrap.style.display = 'none';
+                ui.bar.style.width = '0%';
+            } else {
+                ui.wrap.style.display = 'block';
+                const pct = Math.max(0, Math.min(100, Math.round(progress * 100)));
+                ui.bar.style.width = pct + '%';
+            }
+        }
+
+        async function loadFFmpegConverter() {
+            if (ffmpegInstance && ffmpegInstance.isLoaded()) return ffmpegInstance;
+            if (ffmpegLoadingPromise) return ffmpegLoadingPromise;
+
+            ffmpegLoadingPromise = (async () => {
+                if (!window.FFmpeg || !window.FFmpeg.createFFmpeg) {
+                    throw new Error('No se pudo cargar FFmpeg. Abre la app con internet para poder convertir a MP4.');
+                }
+                const { createFFmpeg } = window.FFmpeg;
+                ffmpegInstance = createFFmpeg({
+                    log: false,
+                    // Single-thread FFmpeg core: avoids SharedArrayBuffer requirement on iPhone/Safari/local files.
+                    corePath: 'https://cdn.jsdelivr.net/npm/@ffmpeg/core-st@0.11.1/dist/ffmpeg-core.js',
+                    mainName: 'main',
+                    progress: ({ ratio }) => {
+                        if (activeConvertUI && Number.isFinite(ratio)) {
+                            setConvertUI(activeConvertUI, activeConvertUI.status.textContent || 'Convirtiendo...', ratio, true);
+                        }
+                    }
+                });
+                await ffmpegInstance.load();
+                return ffmpegInstance;
+            })();
+
+            try {
+                return await ffmpegLoadingPromise;
+            } finally {
+                ffmpegLoadingPromise = null;
+            }
+        }
+
+        async function convertBlobToMp4(sourceBlob, sourceMime, baseName, ui, downloadButton) {
+            if (!sourceBlob || sourceBlob.size === 0) {
+                setConvertUI(ui, 'No hay video para convertir.', null, false);
+                return;
+            }
+
+            if (sourceMime && sourceMime.includes('mp4')) {
+                downloadButton.onclick = buildDownloadWithExtension(sourceBlob, baseName, 'mp4');
+                downloadButton.style.display = 'block';
+                setConvertUI(ui, 'Este archivo ya está en MP4. Descárgalo abajo.', 1, false);
+                return;
+            }
+
+            const isMobile = isIOSDevice() || /Android/i.test(navigator.userAgent);
+            const sizeMB = sourceBlob.size / (1024 * 1024);
+            if (isMobile && sizeMB > 180) {
+                setConvertUI(ui, `Archivo muy grande para convertir seguro en móvil (${sizeMB.toFixed(1)} MB). Descarga el WebM o conviértelo en Mac.`, null, false);
+                return;
+            }
+
+            activeConvertUI = ui;
+            downloadButton.style.display = 'none';
+            setConvertUI(ui, 'Cargando convertidor MP4...', 0.02, true);
+
+            try {
+                const ffmpeg = await loadFFmpegConverter();
+                const inputName = `${baseName}_input.webm`;
+                const outputName = `${baseName}_output.mp4`;
+
+                try { ffmpeg.FS('unlink', inputName); } catch (_) {}
+                try { ffmpeg.FS('unlink', outputName); } catch (_) {}
+
+                setConvertUI(ui, 'Preparando archivo...', 0.05, true);
+                const { fetchFile } = window.FFmpeg;
+                ffmpeg.FS('writeFile', inputName, await fetchFile(sourceBlob));
+
+                setConvertUI(ui, 'Convirtiendo a MP4 real...', 0.08, true);
+                try {
+                    await ffmpeg.run(
+                        '-i', inputName,
+                        '-c:v', 'libx264',
+                        '-preset', 'ultrafast',
+                        '-pix_fmt', 'yuv420p',
+                        '-c:a', 'aac',
+                        '-b:a', '128k',
+                        '-movflags', 'faststart',
+                        outputName
+                    );
+                } catch (h264Err) {
+                    console.warn('Falló libx264, intentando fallback MPEG-4:', h264Err);
+                    try { ffmpeg.FS('unlink', outputName); } catch (_) {}
+                    await ffmpeg.run(
+                        '-i', inputName,
+                        '-c:v', 'mpeg4',
+                        '-q:v', '4',
+                        '-pix_fmt', 'yuv420p',
+                        '-c:a', 'aac',
+                        '-b:a', '128k',
+                        '-movflags', 'faststart',
+                        outputName
+                    );
+                }
+
+                const data = ffmpeg.FS('readFile', outputName);
+                const mp4Blob = new Blob([data.buffer], { type: 'video/mp4' });
+                downloadButton.onclick = buildDownloadWithExtension(mp4Blob, baseName, 'mp4');
+                downloadButton.style.display = 'block';
+
+                try { ffmpeg.FS('unlink', inputName); } catch (_) {}
+                try { ffmpeg.FS('unlink', outputName); } catch (_) {}
+
+                setConvertUI(ui, `MP4 listo (${(mp4Blob.size / (1024 * 1024)).toFixed(1)} MB).`, 1, false);
+            } catch (err) {
+                console.error('Error convirtiendo a MP4:', err);
+                setConvertUI(ui, 'No se pudo convertir en este navegador: ' + cleanConvertError(err), null, false);
+            } finally {
+                activeConvertUI = null;
+                ui.button.disabled = false;
+            }
+        }
+
+        function resetConversionUI() {
+            downloadRostroMp4Btn.style.display = 'none';
+            downloadVideoMp4Btn.style.display = 'none';
+            setConvertUI({ button: convertRostroBtn, status: convertStatusRostro, wrap: progressWrapRostro, bar: progressBarRostro }, '', null, false);
+            setConvertUI({ button: convertVideoBtn, status: convertStatusVideo, wrap: progressWrapVideo, bar: progressBarVideo }, '', null, false);
+        }
+
+        async function stopRecording() {
+            if (!isRecording || isStopping) return;
+            isStopping = true;
+            stopBtn.disabled = true;
+            stopBtn.textContent = 'Preparando descargas...';
+
+            isRecording = false;
+            clearInterval(timerInterval);
+            safeCancelLoops();
+            referenceVideo.pause();
+
+            const stopRostro = recorderStopPromise(mediaRecorderRostro);
+            const stopVideo = recorderStopPromise(mediaRecorderVideo);
+            await Promise.all([stopRostro, stopVideo]);
+
+            stopCameraPreviewLoop();
+            stopTracks(cameraStream);
+            stopTracks(microphoneStream);
+            await releaseWakeLock();
+
+            const rostroMime = mediaRecorderRostro && mediaRecorderRostro.mimeType ? mediaRecorderRostro.mimeType : selectedMimeType || 'video/webm';
+            const videoMime = mediaRecorderVideo && mediaRecorderVideo.mimeType ? mediaRecorderVideo.mimeType : selectedMimeType || 'video/webm';
+            selectedExtension = videoMime.includes('mp4') ? 'mp4' : 'webm';
+
+            recordedRostroMime = rostroMime;
+            recordedVideoMime = videoMime;
+            recordedRostroBlob = new Blob(chunksRostro, { type: rostroMime });
+            recordedVideoBlob = new Blob(chunksVideo, { type: videoMime });
+
+            resetConversionUI();
+            downloadRostroBtn.onclick = buildDownload(recordedRostroBlob, 'rostro_reaccion');
+            downloadVideoBtn.onclick = buildDownload(recordedVideoBlob, 'video_reaccionado');
+            document.getElementById('finalRostroFormat').textContent = rostroMime || selectedExtension;
+            document.getElementById('finalVideoFormat').textContent = videoMime || selectedExtension;
+
+            if (rostroMime.includes('mp4')) {
+                convertStatusRostro.textContent = 'Este archivo ya salió en MP4.';
+            }
+            if (videoMime.includes('mp4')) {
+                convertStatusVideo.textContent = 'Este archivo ya salió en MP4.';
+            }
+
+            stopBtn.disabled = false;
+            stopBtn.textContent = '⏹ Terminar y preparar descargas';
+            isStopping = false;
+            switchScreen('download');
+        }
+
+        videoInput.addEventListener('change', () => {
+            videoFile = videoInput.files && videoInput.files[0] ? videoInput.files[0] : null;
+            startBtn.disabled = true;
+            document.getElementById('videoInfo').style.display = 'none';
+            if (!videoFile) return;
+
+            if (objectUrl) URL.revokeObjectURL(objectUrl);
+            objectUrl = URL.createObjectURL(videoFile);
+            referenceVideo.src = objectUrl;
+            referenceVideo.load();
+
+            referenceVideo.onloadedmetadata = () => {
+                videoWidth = referenceVideo.videoWidth;
+                videoHeight = referenceVideo.videoHeight;
+                const safeSize = calculateSafeOutputSize(videoWidth, videoHeight);
+                outputWidth = safeSize.width;
+                outputHeight = safeSize.height;
+                chooseMimeType();
+
+                durationSpan.textContent = formatTime(referenceVideo.duration);
+                applyCameraPreviewFormat();
+                const format = getFormatInfo(outputWidth, outputHeight);
+                document.getElementById('videoDimensions').textContent = `${videoWidth}x${videoHeight}`;
+                document.getElementById('rostroSize').textContent = `${outputWidth}x${outputHeight} (${format.label})`;
+                document.getElementById('finalRostroSize').textContent = `${outputWidth}x${outputHeight}`;
+                document.getElementById('finalVideoSize').textContent = `${outputWidth}x${outputHeight}`;
+                document.getElementById('fileFormatInfo').textContent = (selectedMimeType || 'según navegador') + (safeSize.scaled ? ` • modo estable: ${outputWidth}x${outputHeight}` : '');
+                document.getElementById('videoInfo').style.display = 'block';
+                startBtn.disabled = false;
+            };
+
+            referenceVideo.onerror = () => {
+                showError('No pude leer ese video. Prueba con MP4/H.264 o un archivo más liviano.');
+            };
+        });
+
+        startBtn.addEventListener('click', async () => {
+            if (!videoFile) { showError('Carga un video primero.'); return; }
+            startBtn.disabled = true;
+            try {
+                // Priming: Safari/iPhone exige que play/audio nazca desde una acción real del usuario.
+                referenceVideo.muted = true;
+                await referenceVideo.play().catch(() => {});
+                referenceVideo.pause();
+                referenceVideo.currentTime = 0;
+                referenceVideo.muted = false;
+
+                await getStreams();
+                await requestWakeLock();
+                switchScreen('recording');
+                applyCameraPreviewFormat();
+                await countdown();
+
+                isRecording = true;
+                isStopping = false;
+                recordingStartTime = Date.now();
+                timer.textContent = '00:00';
+                setupRecording();
+                timerInterval = setInterval(updateTimer, 200);
+                await startReferenceVideoFromBeginning();
+            } catch (err) {
+                console.error(err);
+                showError('Error iniciando grabación: ' + (err.message || err));
+                stopTracks(cameraStream);
+                stopTracks(microphoneStream);
+                releaseWakeLock();
+                safeCancelLoops();
+                switchScreen('initial');
+                startBtn.disabled = false;
+            }
+        });
+
+        playPauseBtn.addEventListener('click', async () => {
+            if (referenceVideo.paused) {
+                try {
+                    await referenceVideo.play();
+                    playPauseBtn.textContent = '⏸ Pausar video';
+                    drawReferenceFrame(true);
+                } catch (err) {
+                    showError('No se pudo reanudar el video: ' + (err.message || err));
+                }
+            } else {
+                referenceVideo.pause();
+                playPauseBtn.textContent = '▶ Reanudar video';
+                drawReferenceFrame(true);
+            }
+        });
+
+        rewindBtn.addEventListener('click', () => {
+            referenceVideo.currentTime = Math.max(0, referenceVideo.currentTime - 5);
+            drawReferenceFrame(true);
+        });
+
+        forwardBtn.addEventListener('click', () => {
+            const duration = Number.isFinite(referenceVideo.duration) ? referenceVideo.duration : referenceVideo.currentTime + 5;
+            referenceVideo.currentTime = Math.min(duration, referenceVideo.currentTime + 5);
+            drawReferenceFrame(true);
+        });
+
+        referenceVideo.addEventListener('timeupdate', () => {
+            currentTimeSpan.textContent = formatTime(referenceVideo.currentTime);
+        });
+        referenceVideo.addEventListener('play', () => {
+            playPauseBtn.textContent = '⏸ Pausar video';
+            drawReferenceFrame(true);
+        });
+        referenceVideo.addEventListener('pause', () => {
+            if (isRecording) playPauseBtn.textContent = '▶ Reanudar video';
+            drawReferenceFrame(true);
+        });
+        referenceVideo.addEventListener('seeking', () => drawReferenceFrame(true));
+        referenceVideo.addEventListener('seeked', () => {
+            drawReferenceFrame(true);
+            setTimeout(() => drawReferenceFrame(true), 80);
+            setTimeout(() => drawReferenceFrame(true), 180);
+        });
+        referenceVideo.addEventListener('loadeddata', () => drawReferenceFrame(true));
+        referenceVideo.addEventListener('ended', () => {
+            playPauseBtn.textContent = '▶ Video terminado';
+            drawReferenceFrame(true);
+        });
+
+        stopBtn.addEventListener('click', stopRecording);
+
+        convertRostroBtn.addEventListener('click', () => {
+            convertBlobToMp4(
+                recordedRostroBlob,
+                recordedRostroMime,
+                'rostro_reaccion',
+                { button: convertRostroBtn, status: convertStatusRostro, wrap: progressWrapRostro, bar: progressBarRostro },
+                downloadRostroMp4Btn
+            );
+        });
+
+        convertVideoBtn.addEventListener('click', () => {
+            convertBlobToMp4(
+                recordedVideoBlob,
+                recordedVideoMime,
+                'video_reaccionado',
+                { button: convertVideoBtn, status: convertStatusVideo, wrap: progressWrapVideo, bar: progressBarVideo },
+                downloadVideoMp4Btn
+            );
+        });
+
+        recordAgainBtn.addEventListener('click', () => {
+            videoInput.value = '';
+            videoFile = null;
+            recordedRostroBlob = null;
+            recordedVideoBlob = null;
+            recordedRostroMime = '';
+            recordedVideoMime = '';
+            resetConversionUI();
+            referenceVideo.removeAttribute('src');
+            referenceVideo.load();
+            cameraContainer.classList.remove('format-vertical', 'format-square', 'format-horizontal');
+            cameraContainer.style.aspectRatio = '';
+            referenceVideo.style.aspectRatio = '16 / 9';
+            if (objectUrl) URL.revokeObjectURL(objectUrl);
+            objectUrl = null;
+            document.getElementById('videoInfo').style.display = 'none';
+            startBtn.disabled = true;
+            currentTimeSpan.textContent = '0:00';
+            durationSpan.textContent = '0:00';
+            switchScreen('initial');
+        });
+
+        window.addEventListener('beforeunload', (e) => {
+            if (isRecording) {
+                e.preventDefault();
+                e.returnValue = 'Hay una grabación en curso. Si sales o actualizas, se perderá.';
+                return e.returnValue;
+            }
+            stopCameraPreviewLoop();
+            stopTracks(cameraStream);
+            stopTracks(microphoneStream);
+            if (objectUrl) URL.revokeObjectURL(objectUrl);
+        });
+
+        window.addEventListener('pagehide', () => {
+            if (!isRecording) {
+                stopTracks(cameraStream);
+                stopTracks(microphoneStream);
+                if (objectUrl) URL.revokeObjectURL(objectUrl);
+            }
+        });
+
+        document.addEventListener('visibilitychange', async () => {
+            if (document.visibilityState === 'visible' && isRecording) {
+                await requestWakeLock();
+                drawReferenceFrame(true);
+            }
+        });
+
+        window.addEventListener('error', (e) => {
+            console.error('Error global:', e.error || e.message);
+            if (isRecording) showError('Se detectó un error, pero la página intentó mantener la grabación activa.');
+        });
+
+        window.addEventListener('unhandledrejection', (e) => {
+            console.error('Promesa rechazada:', e.reason);
+            if (isRecording) showError('El navegador bloqueó una acción temporalmente, pero la grabación sigue activa.');
+        });
+    </script>
+</body>
+</html>
